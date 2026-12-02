@@ -24,12 +24,16 @@
   ai.setEnabled = v => { store.set(KEY_ON, v ? "1" : "0"); notify(); };
   ai.models = MODELS;
   ai.hasWebGPU = () => !!navigator.gpu;
+  ai.isMobile = () => /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+  // WebLLM exige muita memória de GPU e causa falhas em vários celulares. Não iniciar modelo local em dispositivos móveis.
+  if (ai.isMobile()) { store.set("alfredo-ai-loaded", "0"); store.set(KEY_ON, "0"); }
   ai.ollamaUrl = () => (store.get(KEY_OLLAMA) || "http://127.0.0.1:11434").replace(/\/$/, "");
   ai.setOllamaUrl = u => store.set(KEY_OLLAMA, u);
   ai.setModel = id => { ai.modelId = id; store.set(KEY_MODEL, id); ai.engine = null; ai.loading = null; if (ai.backend === "webllm") ai.backend = "none"; notify(); };
   ai.onChange = fn => ai.listeners.add(fn);
 
   ai.load = async () => {
+    if (ai.isMobile()) throw new Error("A IA local não será carregada neste celular porque pode esgotar a memória. Use o Alfredo sem ativar o modelo local; a versão com IA hospedada precisa ser configurada no servidor.");
     const lowMemory = Number(navigator.deviceMemory || 0) > 0 && Number(navigator.deviceMemory) <= 4;
     if (lowMemory && ai.modelId !== MODELS[0].id) throw new Error("Este aparelho tem pouca memória disponível. Selecione o modelo Leve (0,5B) para evitar travamentos.");
     if (ai.engine) return ai.engine;
@@ -78,7 +82,7 @@
   // Retorna o texto final. onToken(textoParcial) é chamado durante a geração.
   ai.chat = async ({ mode, history, documentText, onToken }) => {
     const messages = buildMessages(mode, history, documentText);
-    if (ai.engine || (ai.hasWebGPU() && store.get("alfredo-ai-loaded") === "1")) {
+    if (!ai.isMobile() && (ai.engine || (ai.hasWebGPU() && store.get("alfredo-ai-loaded") === "1"))) {
       try {
         const engine = await ai.load();
         let out = "";
@@ -119,7 +123,7 @@
     return null; // sem IA disponível → app.js usa o modo por regras
   };
 
-  ai.activate = async () => { await ai.load(); store.set("alfredo-ai-loaded", "1"); ai.setEnabled(true); };
+  ai.activate = async () => { if (ai.isMobile()) throw new Error("Para evitar o erro de memória, a IA local está bloqueada em celulares. É necessário configurar a IA hospedada no servidor."); await ai.load(); store.set("alfredo-ai-loaded", "1"); ai.setEnabled(true); };
   ai.release = async () => { try { if (ai.engine && typeof ai.engine.unload === "function") await ai.engine.unload(); } catch (_) {} ai.engine = null; ai.loading = null; ai.backend = "none"; store.set("alfredo-ai-loaded", "0"); ai.setEnabled(false); };
   window.AlfredoAI = ai;
 })();
