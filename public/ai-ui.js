@@ -6,7 +6,7 @@
   sel.value = ai.modelId;
   $("ollamaUrl").value = ai.ollamaUrl();
   $("aiHint").textContent = ai.hasWebGPU()
-    ? "Seu navegador suporta WebGPU. O download do modelo acontece uma única vez e fica guardado no aparelho."
+    ? "A IA pode consumir muita memória. Em celulares, use somente o modelo Leve (0,5B). Se aparecer falta de memória, a IA será desligada para proteger o aparelho."
     : "Este navegador não tem WebGPU. Use Chrome/Edge atualizado, ou a alternativa com Ollama abaixo.";
   const refresh = () => {
     st.textContent = ai.progress || (ai.enabled() ? "IA ligada." : "IA desligada (modo simples).");
@@ -17,7 +17,7 @@
   $("closeAiSettings").addEventListener("click", () => dlg.close());
   sel.addEventListener("change", () => { try { localStorage.removeItem("alfredo-ai-loaded"); } catch (_) {} ai.setModel(sel.value); });
   $("ollamaUrl").addEventListener("change", e => ai.setOllamaUrl(e.target.value.trim()));
-  $("aiDisable").addEventListener("click", () => { ai.setEnabled(false); st.textContent = "IA desligada. Usando o modo simples."; });
+  $("aiDisable").addEventListener("click", () => { if (ai.release) ai.release(); else ai.setEnabled(false); st.textContent = "IA desligada. Usando o modo simples."; });
   $("aiActivate").addEventListener("click", async () => {
     const btn = $("aiActivate"); btn.disabled = true;
     dlg.close(); // fecha o diálogo na hora: o progresso aparece no topo e a tela continua utilizável
