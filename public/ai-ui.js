@@ -22,7 +22,7 @@
     const btn = $("aiActivate"); btn.disabled = true;
     dlg.close(); // fecha o diálogo na hora: o progresso aparece no topo e a tela continua utilizável
     try { await ai.activate(); status.textContent = "IA pronta ✔ • pode conversar"; }
-    catch (e) { ai.setEnabled(true); alert("Não foi possível ativar a IA: " + (/lost|memory|alloc/i.test(String(e.message||e)) ? "falta memória na placa de vídeo. Escolha o modelo Leve (0,5B) e tente de novo." : (e.message || e))); }
+    catch (e) { if (ai.release) await ai.release(); else ai.setEnabled(false); alert("Não foi possível ativar a IA: " + (/lost|memory|alloc|memória|pouca memória/i.test(String(e.message||e)) ? "memória insuficiente. A IA foi desligada para proteger o aparelho. Use o modo simples ou escolha o modelo Leve (0,5B) antes de tentar novamente." : (e.message || e))); }
     finally { btn.disabled = false; }
   });
 })();
