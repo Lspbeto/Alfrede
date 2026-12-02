@@ -30,6 +30,8 @@
   ai.onChange = fn => ai.listeners.add(fn);
 
   ai.load = async () => {
+    const lowMemory = Number(navigator.deviceMemory || 0) > 0 && Number(navigator.deviceMemory) <= 4;
+    if (lowMemory && ai.modelId !== MODELS[0].id) throw new Error("Este aparelho tem pouca memória disponível. Selecione o modelo Leve (0,5B) para evitar travamentos.");
     if (ai.engine) return ai.engine;
     if (ai.loading) return ai.loading;
     if (!ai.hasWebGPU()) throw new Error("Este navegador não tem WebGPU (use Chrome/Edge atualizado no computador ou Android recente).");
@@ -87,8 +89,8 @@
         const msg = String(e && e.message || e);
         if (/lost|dispose|not loaded|memory/i.test(msg)) {
           ai.engine = null; ai.loading = null; ai.backend = "none"; ai.progress = "";
-          store.set("alfredo-ai-loaded", "0"); notify();
-          throw new Error("A placa de vídeo ficou sem memória. Abra 🧠 IA gratuita, escolha o modelo Leve (0,5B) e toque em Ativar IA.");
+          store.set("alfredo-ai-loaded", "0"); store.set(KEY_ON, "0"); notify();
+          throw new Error("A memória do aparelho ficou insuficiente. A IA foi desligada para liberar recursos. Recarregue o Alfredo e use o modo simples; se tentar novamente, escolha o modelo Leve (0,5B).");
         }
         throw e;
       }
@@ -118,5 +120,6 @@
   };
 
   ai.activate = async () => { await ai.load(); store.set("alfredo-ai-loaded", "1"); ai.setEnabled(true); };
+  ai.release = async () => { try { if (ai.engine && typeof ai.engine.unload === "function") await ai.engine.unload(); } catch (_) {} ai.engine = null; ai.loading = null; ai.backend = "none"; store.set("alfredo-ai-loaded", "0"); ai.setEnabled(false); };
   window.AlfredoAI = ai;
 })();
