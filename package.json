@@ -1,0 +1,21 @@
+{
+  "name": "alfredo-assistente",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Assistente pessoal e professor multiplataforma Alfredo",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "cls": "^0.1.5",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^4.22.3",
+    "mongoose": "^9.13.1",
+    "path": "^0.12.7"
+  }
+}
