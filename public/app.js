@@ -53,7 +53,7 @@ function showDocument(name,text){
   $("readerText").textContent=text.slice(0,50000);
   $("pageInfo").textContent=text.length>50000?"Prévia dos primeiros 50 mil caracteres":"Texto extraído";
   addMessage("assistant","Documento carregado! Agora posso localizar partes do texto, montar um resumo inicial, responder com trechos encontrados e ajudar com perguntas de estudo. Para ouvir, use “Ler em voz alta”.");
-  try{localStorage.setItem("alfredo-last-document-text",text.slice(0,100000));localStorage.setItem("alfredo-last-document-name",name);}catch(_){}
+  try{localStorage.setItem("alfredo-last-document-text",text.length<=40000?text:"");localStorage.setItem("alfredo-last-document-name",name);}catch(_){}
 }
 window.alfredoLoadText=(text,name="Texto editado")=>showDocument(name,text);
 function normalize(s){return s.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9\s]/g," ");}
@@ -132,24 +132,37 @@ $("composer").addEventListener("submit",e=>{e.preventDefault();sendMessage($("me
 $("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("composer").requestSubmit();}});
 
 $("pdfInput").addEventListener("change",async e=>{
-  const file=e.target.files[0];if(!file)return;
-  if(!window.pdfjsLib){addMessage("assistant","O leitor de PDF não carregou. Verifique a conexão com a internet e tente novamente.");return;}
+  const selected=e.target.files&&e.target.files[0];if(!selected)return;
+  let pdf=null,bytes=null;
   try{
-    const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;const pages=[];
+    if(!window.pdfjsLib)throw new Error("O leitor de PDF não carregou. Verifique a internet e tente novamente.");
+    if(selected.size>40*1024*1024)throw new Error("Este PDF tem mais de 40 MB. No celular, tente dividir ou comprimir o arquivo antes de abrir.");
+    addMessage("assistant","Abrindo PDF. Vou extrair o texto página por página para reduzir o uso de memória.");
+    bytes=await selected.arrayBuffer();
+    pdf=await pdfjsLib.getDocument({data:bytes}).promise;
+    if(pdf.numPages>150)throw new Error("Este PDF tem "+pdf.numPages+" páginas. Para evitar falta de memória no celular, abra um intervalo menor usando Ferramentas de documentos → Dividir PDF.");
+    const pages=[];let total=0;
     for(let i=1;i<=pdf.numPages;i++){
-      const page=await pdf.getPage(i);const content=await page.getTextContent();let pageText=content.items.map(x=>x.str).join(" ").trim();
-      if(!pageText&&window.Tesseract){
-        addMessage("assistant","A página "+i+" é digitalizada. Tentando reconhecer o texto (OCR); aguarde.");
-        const viewport=page.getViewport({scale:1.25}),canvas=document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
-        await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;
-        const result=await Tesseract.recognize(canvas,"por");pageText=result.data.text||"[Não foi possível reconhecer esta página.]";
-        canvas.width=canvas.height=1;
-      }else if(!pageText)pageText="[Página sem texto selecionável. Use OCR nas ferramentas de documentos.]";
-      pages.push("\n[Página "+i+"]\n"+pageText);
+      const page=await pdf.getPage(i);
+      try{
+        const content=await page.getTextContent();
+        const pageText=content.items.map(x=>x.str).join(" ").trim()||"[Página sem texto selecionável. Use OCR nas ferramentas de documentos.]";
+        const part="\n[Página "+i+"]\n"+pageText;
+        if(total+part.length>180000){pages.push("\n[O restante foi omitido para proteger a memória do aparelho.]");break;}
+        pages.push(part);total+=part.length;
+      }finally{try{page.cleanup();}catch(_){}}
+      if(i%10===0)await new Promise(resolve=>setTimeout(resolve,0));
     }
-    showDocument(file.name,pages.join("\n").slice(0,250000));
-  }catch(error){console.error(error);addMessage("assistant","Não consegui abrir este PDF. Verifique se não está protegido por senha ou danificado e tente novamente.");}
-  e.target.value="";
+    showDocument(selected.name,pages.join("\n"));
+    addMessage("assistant","PDF processado. Se for um arquivo digitalizado (imagem), use Ferramentas de documentos → Reconhecer texto (OCR).");
+  }catch(error){
+    console.error("[Alfredo PDF]",error);
+    addMessage("assistant",error.message||"Não consegui abrir este PDF. Verifique se não está protegido por senha ou danificado.");
+  }finally{
+    if(pdf){try{await pdf.destroy();}catch(_){}}
+    bytes=null;
+    e.target.value="";
+  }
 });
 $("removeDocument").addEventListener("click",()=>{state.documentText="";state.readingText="";$("documentPanel").classList.add("hidden");$("reader").classList.add("hidden");if("speechSynthesis"in window)speechSynthesis.cancel();});
 $("pasteTextBtn").addEventListener("click",()=>$("textDialog").showModal());
